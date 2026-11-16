@@ -153,7 +153,7 @@ class IBBIScraper:
         patterns = [
             r'In\s+the\s+matter\s+of\s+([^[(\n]+)',
             r'Corporate\s+Debtor[:\s]*([^(\n]+)',
-            r'CD\s*:?\s*([^(\n]+)'
+            r'\bCD\s*:\s*([^(\n]+)'
         ]
         
         for pattern in patterns:
@@ -388,38 +388,26 @@ class IBBIScraper:
         logger.info(f"Data saved to {filename}")
 
 
-def main():
-    """Main execution function"""
-    
-    # Initialize scraper
+def main(argv=None):
+    """Command-line entry point."""
+    import argparse
+    ap = argparse.ArgumentParser(description="Scrape NCLT orders from ibbi.gov.in and pull key fields out of the order PDFs.")
+    ap.add_argument("--pages", type=int, default=5, help="listing pages to read (default 5)")
+    ap.add_argument("--pdfs", type=int, default=10, help="order PDFs to download and parse; 0 skips PDFs (default 10)")
+    ap.add_argument("--out", default="output", help="output folder (default ./output)")
+    ap.add_argument("--no-excel", action="store_true", help="skip the combined .xlsx")
+    args = ap.parse_args(argv)
+
+    os.makedirs(args.out, exist_ok=True)
     scraper = IBBIScraper()
-    
-    # Scrape all pages (limit to 5 for testing, increase as needed)
-    scraper.scrape_all_pages(max_pages=5)
-    
-    # Save orders summary
-    scraper.save_to_csv('ibbi_orders.csv')
-    
-    # Process PDFs (limit to 10 for initial testing)
-    scraper.process_pdfs(max_pdfs=10)
-    
-    # Save PDF data
-    scraper.save_pdf_data_to_csv('ibbi_pdf_data.csv')
-    
-    # Save to Excel with multiple sheets
-    scraper.save_to_excel('ibbi_orders_complete.xlsx')
-    
-    # Print summary
-    print("\n" + "="*60)
-    print("SCRAPING SUMMARY")
-    print("="*60)
-    print(f"Total orders extracted: {len(scraper.orders_data)}")
-    print(f"Total PDFs processed: {len(scraper.pdf_data)}")
-    print("\nOutput files:")
-    print("  - ibbi_orders.csv (Summary of all orders)")
-    print("  - ibbi_pdf_data.csv (Detailed PDF data)")
-    print("  - ibbi_orders_complete.xlsx (Combined Excel workbook)")
-    print("="*60)
+    scraper.scrape_all_pages(max_pages=args.pages)
+    scraper.save_to_csv(os.path.join(args.out, "ibbi_orders.csv"))
+    if args.pdfs:
+        scraper.process_pdfs(max_pdfs=args.pdfs)
+        scraper.save_pdf_data_to_csv(os.path.join(args.out, "ibbi_pdf_data.csv"))
+    if not args.no_excel:
+        scraper.save_to_excel(os.path.join(args.out, "ibbi_orders_complete.xlsx"))
+    print(f"orders: {len(scraper.orders_data)}  pdfs parsed: {len(scraper.pdf_data)}  ->  {args.out}/")
 
 
 if __name__ == "__main__":
